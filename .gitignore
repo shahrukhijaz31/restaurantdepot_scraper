@@ -33,3 +33,11 @@ desktop.ini
 
 # Logs
 *.log
+
+# local deploy helpers (read .env, contain no secrets, but local-only)
+_deploy_ssh.py
+_deploy_upload.py
+_diag_login.py
+
+# local data export (not part of the app)
+data.zip

@@ -365,5 +365,51 @@ For questions or issues, please contact the development team.
 
 ---
 
+## 📱 Mobile Dashboard
+
+`app.py` is a phone-friendly web control panel. It does **not** reimplement the
+scraper — it runs the existing scripts as background processes, streams their
+output to your browser, and shows the scraped products from the same database.
+
+### Run it
+
+```bash
+pip install -r requirements.txt
+python app.py
+```
+
+Then open it:
+
+- **On this PC:** http://localhost:8000
+- **On your phone (same Wi-Fi):** `http://<this-PC-LAN-IP>:8000`
+  (the IP is printed when the server starts, e.g. `http://192.168.1.3:8000`)
+
+On your phone, use your browser's **"Add to Home Screen"** so it opens like an app.
+
+### What you can do from the phone
+
+- Tap **"Collect product URLs"** or **"Scrape product details"** to run either stage
+- Watch **live logs** as the scraper works
+- Browse / **search** all products (name, brand, product code, UPC) with paging
+- See live **product & category counts**
+
+### Access from anywhere (not just home Wi-Fi)
+
+The dashboard runs on your PC, so to reach it from mobile data you need to expose it:
+
+- **Quick (free):** a tunnel — `cloudflared tunnel --url http://localhost:8000`
+  or `ngrok http 8000` — gives you a public HTTPS URL.
+- **Always-on:** put the same code on a small cloud server (e.g. a $5/mo VPS) where
+  Playwright + the dashboard run 24/7. The DB is already in the cloud (DigitalOcean).
+
+When exposing it publicly, set a password so it isn't open to the world — add to `.env`:
+
+```
+DASHBOARD_PASSWORD=some_long_secret
+DASHBOARD_PORT=8000
+```
+
+---
+
 **Last Updated**: October 2025
 **Version**: 2.0 (Playwright Edition)

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>LA Food Scraper</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --line: #334155;
+      --text: #e2e8f0; --muted: #94a3b8;
+      --accent: #22c55e; --accent2: #3b82f6; --danger: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    }
+    header {
+      position: sticky; top: 0; z-index: 10; background: var(--bg);
+      padding: 16px 16px 12px; border-bottom: 1px solid var(--line);
+    }
+    h1 { margin: 0; font-size: 20px; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .wrap { padding: 16px; max-width: 720px; margin: 0 auto; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .stat { flex: 1; min-width: 120px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+    .stat .n { font-size: 26px; font-weight: 700; }
+    .stat .l { color: var(--muted); font-size: 13px; }
+    button {
+      appearance: none; border: 0; border-radius: 12px; padding: 14px 16px;
+      font-size: 16px; font-weight: 600; color: #fff; cursor: pointer; width: 100%;
+      touch-action: manipulation;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.5; }
+    .btn-run { background: var(--accent); color: #052e16; }
+    .btn-run2 { background: var(--accent2); }
+    .btn-stop { background: var(--danger); }
+    .btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+    label.lbl { display:block; color: var(--muted); font-size: 13px; margin: 0 0 6px; }
+    h2 { font-size: 15px; margin: 0 0 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .status { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 12px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+    .dot.on { background: var(--accent); box-shadow: 0 0 0 4px rgba(34,197,94,.2); animation: pulse 1.4s infinite; }
+    @keyframes pulse { 50% { opacity: .4; } }
+    pre.log {
+      background: #0b1220; border: 1px solid var(--line); border-radius: 10px;
+      padding: 12px; font-size: 12px; line-height: 1.45; max-height: 280px; overflow: auto;
+      white-space: pre-wrap; word-break: break-word; margin: 0; color: #cbd5e1;
+    }
+    input[type=search], input[type=password] {
+      width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+      background: #0b1220; color: var(--text); font-size: 16px;
+    }
+    .prod { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .prod:last-child { border-bottom: 0; }
+    .prod img { width: 56px; height: 56px; object-fit: contain; background:#fff; border-radius: 8px; flex: 0 0 auto; }
+    .prod .name { font-size: 14px; font-weight: 600; }
+    .prod .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .price { color: var(--accent); font-weight: 600; }
+    .sale { color: var(--danger); }
+    .pager { display:flex; align-items:center; gap:10px; justify-content:space-between; margin-top: 12px; }
+    .pager button { width: auto; padding: 10px 16px; }
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+      background: #111827; border: 1px solid var(--line); padding: 12px 18px; border-radius: 12px;
+      font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 50; max-width: 90vw;
+    }
+    .toast.show { opacity: 1; }
+    .err { color: var(--danger); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🍔 LA Food Scraper</h1>
+    <div class="sub">Restaurant Depot control panel</div>
+  </header>
+
+  <div class="wrap">
+
+    {% if needs_password %}
+    <div class="card" id="loginCard">
+      <h2>Unlock</h2>
+      <input type="password" id="pw" placeholder="Dashboard password" autocomplete="current-password">
+      <div style="height:10px"></div>
+      <button class="btn-run2" onclick="unlock()">Unlock</button>
+      <div class="err" id="loginErr" style="margin-top:8px"></div>
+    </div>
+    {% endif %}
+
+    <div id="appBody" {% if needs_password %}style="display:none"{% endif %}>
+
+      <div class="row" style="margin-bottom:16px">
+        <div class="stat"><div class="n" id="stProducts">–</div><div class="l">Products</div></div>
+        <div class="stat"><div class="n" id="stCategories">–</div><div class="l">Categories</div></div>
+      </div>
+
+      <div class="card">
+        <h2>Run scraper</h2>
+        <div class="status">
+          <span class="dot" id="dot"></span>
+          <span id="statusText">Idle</span>
+        </div>
+        {% for jid, job in jobs.items() %}
+        <div style="margin-bottom:10px">
+          <button class="{{ 'btn-run' if loop.first else 'btn-run2' }} job-btn"
+                  data-job="{{ jid }}" onclick="runJob('{{ jid }}')">
+            {{ loop.index }}. {{ job.label }}
+          </button>
+        </div>
+        {% endfor %}
+        <button class="btn-stop" id="stopBtn" onclick="stopJob()" style="display:none">⏹ Stop</button>
+        <div style="height:12px"></div>
+        <pre class="log" id="log">No output yet.</pre>
+      </div>
+
+      <div class="card">
+        <h2>Products</h2>
+        <input type="search" id="search" placeholder="Search name, brand, code, UPC…">
+        <div id="products" style="margin-top:8px"></div>
+        <div class="pager">
+          <button class="btn-ghost" id="prev" onclick="changePage(-1)">‹ Prev</button>
+          <span class="sub" id="pageInfo"></span>
+          <button class="btn-ghost" id="next" onclick="changePage(1)">Next ›</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let PW = sessionStorage.getItem('pw') || '';
+    let page = 1, pages = 1, q = '', logFollow = true;
+
+    function headers() {
+      const h = { 'Content-Type': 'application/json' };
+      if (PW) h['X-Dashboard-Password'] = PW;
+      return h;
+    }
+    async function api(path, opts = {}) {
+      const res = await fetch(path, { ...opts, headers: headers() });
+      if (res.status === 401) { throw new Error('unauthorized'); }
+      return res.json();
+    }
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    function unlock() {
+      PW = document.getElementById('pw').value;
+      sessionStorage.setItem('pw', PW);
+      api('/api/status').then(() => {
+        document.getElementById('loginCard').style.display = 'none';
+        document.getElementById('appBody').style.display = 'block';
+        boot();
+      }).catch(() => {
+        document.getElementById('loginErr').textContent = 'Wrong password';
+      });
+    }
+
+    async function runJob(id) {
+      try {
+        const r = await api('/api/run/' + id, { method: 'POST' });
+        toast(r.message || (r.ok ? 'Started' : 'Could not start'));
+        pollStatus();
+      } catch (e) { toast('Error: ' + e.message); }
+    }
+    async function stopJob() {
+      await api('/api/stop', { method: 'POST' });
+      toast('Stopping…');
+      pollStatus();
+    }
+
+    function renderStatus(s) {
+      const dot = document.getElementById('dot');
+      const txt = document.getElementById('statusText');
+      const stop = document.getElementById('stopBtn');
+      const btns = document.querySelectorAll('.job-btn');
+      dot.classList.toggle('on', s.running);
+      btns.forEach(b => b.disabled = s.running);
+      stop.style.display = s.running ? 'block' : 'none';
+      if (s.running) txt.textContent = 'Running: ' + s.label;
+      else if (s.finished_code === 0) txt.textContent = 'Done ✓';
+      else if (s.finished_code != null) txt.textContent = 'Exited (code ' + s.finished_code + ')';
+      else txt.textContent = 'Idle';
+
+      const log = document.getElementById('log');
+      const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+      log.textContent = s.log && s.log.length ? s.log.join('\n') : 'No output yet.';
+      if (atBottom) log.scrollTop = log.scrollHeight;
+    }
+
+    async function pollStatus() {
+      try {
+        const s = await api('/api/status');
+        renderStatus(s);
+        if (!s.running && s.finished_code === 0) loadStats();
+      } catch (e) {}
+    }
+
+    async function loadStats() {
+      try {
+        const s = await api('/api/stats');
+        if (s.products != null) document.getElementById('stProducts').textContent = s.products.toLocaleString();
+        if (s.categories != null) document.getElementById('stCategories').textContent = s.categories.toLocaleString();
+      } catch (e) {}
+    }
+
+    function priceCell(p) {
+      const sale = p.sale_flag && String(p.sale_flag).toLowerCase() !== 'none' && String(p.sale_flag) !== '0';
+      const unit = p.discounted_unit_price && sale ? p.discounted_unit_price : p.unit_price;
+      const cs = p.discounted_case_price && sale ? p.discounted_case_price : p.case_price;
+      let s = '';
+      if (unit) s += `<span class="price ${sale?'sale':''}">${unit}</span> unit`;
+      if (cs) s += `${s?' · ':''}<span class="price ${sale?'sale':''}">${cs}</span> case`;
+      return s || '<span class="meta">—</span>';
+    }
+
+    async function loadProducts() {
+      try {
+        const d = await api(`/api/products?page=${page}&q=${encodeURIComponent(q)}`);
+        pages = d.pages || 1;
+        const box = document.getElementById('products');
+        if (d.error) { box.innerHTML = `<div class="err">${d.error}</div>`; return; }
+        if (!d.rows.length) { box.innerHTML = '<div class="meta sub">No products found.</div>'; }
+        else box.innerHTML = d.rows.map(p => `
+          <div class="prod">
+            ${p.img_url ? `<img src="${p.img_url}" loading="lazy" onerror="this.style.display='none'">` : '<div style="width:56px"></div>'}
+            <div>
+              <div class="name">${escapeHtml(p.product_name || '')}</div>
+              <div class="meta">${escapeHtml(p.brand_name || '')}${p.product_code ? ' · #' + p.product_code : ''}</div>
+              <div class="meta">${priceCell(p)}${p.availability ? ' · ' + escapeHtml(p.availability) : ''}</div>
+            </div>
+          </div>`).join('');
+        document.getElementById('pageInfo').textContent = `Page ${d.page} / ${pages} · ${d.total.toLocaleString()} items`;
+        document.getElementById('prev').disabled = page <= 1;
+        document.getElementById('next').disabled = page >= pages;
+      } catch (e) {}
+    }
+
+    function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+    function changePage(d){ page = Math.min(Math.max(1, page + d), pages); loadProducts(); }
+
+    let searchTimer;
+    function boot() {
+      document.getElementById('search').addEventListener('input', e => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => { q = e.target.value.trim(); page = 1; loadProducts(); }, 350);
+      });
+      loadStats(); loadProducts(); pollStatus();
+      setInterval(pollStatus, 1500);
+    }
+
+    {% if not needs_password %}
+    boot();
+    {% else %}
+    // if a password was already stored this session, try silent unlock
+    if (PW) { api('/api/status').then(() => {
+      document.getElementById('loginCard').style.display='none';
+      document.getElementById('appBody').style.display='block'; boot();
+    }).catch(()=>{}); }
+    {% endif %}
+  </script>
+</body>
+</html>
